@@ -2,6 +2,25 @@
   'use strict';
 
   const STORAGE_KEY = 'jarvis_python_mastery_v1';
+  const IDB_NAME = 'jarvis_python_mastery_db';
+  const IDB_STORE = 'state_store';
+  const IDB_KEY = 'current';
+  const CHANNEL_NAME = 'jarvis_tracker_sync';
+
+  let activeApiBase = null;
+  let storageMode = 'browser'; // 'sqlite' | 'indexeddb' | 'localStorage'
+
+  function getApiCandidates() {
+    const candidates = [];
+    if (global.location && /^https?:$/i.test(global.location.protocol)) {
+      candidates.push(global.location.origin);
+    }
+    const localDefault = 'http://127.0.0.1:8765';
+    if (!candidates.includes(localDefault)) {
+      candidates.push(localDefault);
+    }
+    return candidates;
+  }
 
   function getTodayKey(date = new Date()) {
     const y = date.getFullYear();
@@ -172,6 +191,69 @@
     };
   }
 
+  function hasAnyData(state) {
+    if (!state) return false;
+    const anyTopicChanged = Object.values(state.topics || {}).some(
+      (t) => t.completed || (t.notes && t.notes.trim()) || t.dueDate
+    );
+    return (
+      anyTopicChanged ||
+      (state.personalTasks && state.personalTasks.length > 0) ||
+      Object.keys(state.plannerByDate || {}).length > 0 ||
+      Object.keys(state.studyLogByDate || {}).length > 0 ||
+      state.sessionsCompleted > 0
+    );
+  }
+
+  // IndexedDB helpers (async persistent browser DB fallback)
+  function openIdb() {
+    return new Promise((resolve, reject) => {
+      if (!global.indexedDB) {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      const req = global.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function readFromIdb() {
+    try {
+      const db = await openIdb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.get(IDB_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  async function writeToIdb(state) {
+    try {
+      const db = await openIdb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        store.put(state, IDB_KEY);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    } catch (_err) {
+      return false;
+    }
+  }
+
   function loadState() {
     try {
       const serialized = global.localStorage.getItem(STORAGE_KEY);
@@ -183,14 +265,126 @@
     }
   }
 
-  function saveState(state) {
+  function broadcastUpdate() {
     try {
-      global.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      return true;
-    } catch (err) {
-      console.error('Failed to save state to localStorage:', err);
+      if (typeof global.BroadcastChannel === 'function') {
+        const ch = new global.BroadcastChannel(CHANNEL_NAME);
+        ch.postMessage({ type: 'state-updated', ts: Date.now() });
+        ch.close();
+      }
+    } catch (_err) {
+      // Ignore BroadcastChannel errors
+    }
+  }
+
+  let pendingSyncTimer = null;
+
+  async function syncToBackend(state) {
+    if (!activeApiBase || typeof global.fetch !== 'function') return false;
+    try {
+      const res = await global.fetch(`${activeApiBase}/api/state`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state),
+        keepalive: true
+      });
+      return res.ok;
+    } catch (_err) {
       return false;
     }
+  }
+
+  function saveState(state, options = {}) {
+    const normalized = normalizeState(state);
+    try {
+      global.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    } catch (err) {
+      console.error('Failed to save state to localStorage:', err);
+    }
+
+    writeToIdb(normalized);
+    if (!options.silentBroadcast) {
+      broadcastUpdate();
+    }
+
+    if (activeApiBase && !options.skipBackend) {
+      if (options.immediate !== false) {
+        clearTimeout(pendingSyncTimer);
+        syncToBackend(normalized);
+      } else {
+        clearTimeout(pendingSyncTimer);
+        pendingSyncTimer = setTimeout(() => {
+          syncToBackend(normalized);
+        }, 120);
+      }
+    }
+    return true;
+  }
+
+  async function detectApiBase() {
+    if (typeof global.fetch !== 'function') return null;
+    const candidates = getApiCandidates();
+    for (const base of candidates) {
+      try {
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 1200) : null;
+        const res = await global.fetch(`${base}/api/health`, {
+          cache: 'no-store',
+          signal: controller ? controller.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
+        if (res.ok) {
+          const info = await res.json();
+          if (info && info.ok) return base;
+        }
+      } catch (_err) {
+        // Candidate unreachable; try next
+      }
+    }
+    return null;
+  }
+
+  async function hydrateFromDatabase() {
+    const localSnapshot = loadState();
+    const idbSnapshot = await readFromIdb();
+    const browserBest = idbSnapshot && hasAnyData(idbSnapshot)
+      ? normalizeState(idbSnapshot)
+      : localSnapshot;
+
+    const base = await detectApiBase();
+    if (base) {
+      activeApiBase = base;
+      storageMode = 'sqlite';
+      try {
+        const res = await global.fetch(`${base}/api/state`, { cache: 'no-store' });
+        if (res.ok) {
+          const payload = await res.json();
+          if (payload && payload.initialized && payload.data) {
+            const dbState = normalizeState(payload.data);
+            saveState(dbState, { silentBroadcast: true, skipBackend: true });
+            return { state: dbState, mode: storageMode };
+          }
+          // DB is brand new: migrate browser progress if any, otherwise initialize empty
+          await syncToBackend(browserBest);
+          return { state: browserBest, mode: storageMode };
+        }
+      } catch (_err) {
+        // Fall through to browser DB
+      }
+    }
+
+    activeApiBase = null;
+    storageMode = idbSnapshot ? 'indexeddb' : 'localStorage';
+    if (idbSnapshot) {
+      const normalized = normalizeState(idbSnapshot);
+      try {
+        global.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+      } catch (_err) {
+        // Ignore
+      }
+      return { state: normalized, mode: storageMode };
+    }
+    return { state: browserBest, mode: storageMode };
   }
 
   function recordActivityToday(state) {
@@ -205,10 +399,27 @@
     });
   }
 
-  function resetAllState() {
+  async function resetAllState() {
     const fresh = createInitialState();
-    saveState(fresh);
+    try {
+      global.localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+    } catch (_err) {
+      // Ignore
+    }
+    await writeToIdb(fresh);
+    if (activeApiBase && typeof global.fetch === 'function') {
+      try {
+        await global.fetch(`${activeApiBase}/api/reset`, { method: 'POST' });
+      } catch (_err) {
+        // Ignore
+      }
+    }
+    broadcastUpdate();
     return fresh;
+  }
+
+  function getStorageMode() {
+    return storageMode;
   }
 
   function buildExportPayload(state, metrics) {
@@ -232,9 +443,12 @@
 
   global.JarvisStorage = {
     STORAGE_KEY,
+    CHANNEL_NAME,
     getTodayKey,
     loadState,
     saveState,
+    hydrateFromDatabase,
+    getStorageMode,
     recordActivityToday,
     resetAllState,
     normalizeState,

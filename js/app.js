@@ -28,6 +28,8 @@
   function cacheElements() {
     el.motivationMessage = document.getElementById('motivationMessage');
     el.nextMotivationBtn = document.getElementById('nextMotivationBtn');
+    el.dbStatusBadge = document.getElementById('dbStatusBadge');
+    el.dbStatusText = document.getElementById('dbStatusText');
     el.headerTimerPill = document.getElementById('headerTimerPill');
     el.headerTimerText = document.getElementById('headerTimerText');
 
@@ -864,9 +866,9 @@
 
     el.resetProgressBtn.addEventListener('click', () => openModal('confirmResetModal'));
 
-    el.confirmResetActionBtn.addEventListener('click', () => {
+    el.confirmResetActionBtn.addEventListener('click', async () => {
       timerCtrl.reset();
-      state = Storage.resetAllState();
+      state = await Storage.resetAllState();
       closeModal('confirmResetModal');
       showToast('Progress reset.', 'info');
       renderAll();
@@ -892,13 +894,56 @@
     });
   }
 
+  function updateDbBadge(mode) {
+    if (!el.dbStatusBadge || !el.dbStatusText) return;
+    const isSqlite = mode === 'sqlite';
+    el.dbStatusBadge.classList.toggle('sqlite', isSqlite);
+    el.dbStatusText.textContent = isSqlite ? 'SQLite DB' : 'Browser DB';
+    el.dbStatusBadge.title = isSqlite
+      ? 'Connected to local SQLite database (jarvis_tracker.db)'
+      : 'Saved in browser IndexedDB + localStorage (run server.py for SQLite DB)';
+  }
+
+  async function refreshFromStorage() {
+    const hydrated = await Storage.hydrateFromDatabase();
+    state = hydrated.state;
+    updateDbBadge(hydrated.mode);
+    renderAll();
+  }
+
+  function setupCrossTabSync() {
+    if (typeof global.BroadcastChannel === 'function') {
+      const ch = new global.BroadcastChannel(Storage.CHANNEL_NAME);
+      ch.addEventListener('message', () => {
+        state = Storage.loadState();
+        renderAll();
+      });
+    }
+
+    global.addEventListener('storage', (e) => {
+      if (e.key === Storage.STORAGE_KEY) {
+        state = Storage.loadState();
+        renderAll();
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        refreshFromStorage();
+      }
+    });
+  }
+
   function init() {
     cacheElements();
     bindEvents();
+    setupCrossTabSync();
     const snap = timerCtrl.getSnapshot();
     el.headerTimerText.textContent = snap.formatted;
     el.fullTimerDisplay.textContent = snap.formatted;
+    updateDbBadge(Storage.getStorageMode());
     renderAll();
+    refreshFromStorage();
   }
 
   document.addEventListener('DOMContentLoaded', init);

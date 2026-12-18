@@ -1,33 +1,47 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Python Mastery — JARVIS Checklist</title>
-  <meta name="description" content="Minimalistic Python learning checklist and task tracker for building your local JARVIS AI assistant." />
+  <meta name="description"
+    content="Minimalistic Python learning checklist and task tracker for building your local JARVIS AI assistant." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body>
   <div class="page-wrap">
     <!-- Minimal Top Header -->
     <header class="app-header">
       <div class="app-header__left">
         <div class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 11 12 14 22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg>
         </div>
         <div>
           <h1 class="app-title">Python Mastery <span class="app-title__accent">/ JARVIS</span></h1>
           <div class="motivation-line">
             <span id="motivationMessage" class="motivation-text"></span>
-            <button id="nextMotivationBtn" class="text-icon-btn" type="button" title="Next motivational note" aria-label="Next motivational note">&#8635;</button>
+            <button id="nextMotivationBtn" class="text-icon-btn" type="button" title="Next motivational note"
+              aria-label="Next motivational note">&#8635;</button>
           </div>
         </div>
       </div>
 
       <div class="app-header__actions">
+        <span id="dbStatusBadge" class="db-pill" title="Persistence database status">
+          <span class="db-pill__dot" aria-hidden="true"></span>
+          <span id="dbStatusText">DB</span>
+        </span>
         <button id="headerTimerPill" class="timer-pill" type="button" title="Open Study Timer & Planner">
           <span class="timer-pill__dot" aria-hidden="true"></span>
           <span id="headerTimerText" class="mono-text">25:00</span>
@@ -71,7 +85,8 @@
       </div>
 
       <div class="hero-progress-wrap">
-        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="heroProgressBar">
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+          id="heroProgressBar">
           <div class="progress-fill" id="heroProgressFill" style="width: 0%"></div>
         </div>
         <div class="progress-caption-row">
@@ -118,8 +133,12 @@
     <section id="tab-checklist" class="tab-panel active">
       <div class="filter-bar">
         <div class="search-input-wrap">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="topicSearchInput" type="search" placeholder="Search 40 Python topics or notes..." aria-label="Search Python topics" />
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input id="topicSearchInput" type="search" placeholder="Search 40 Python topics or notes..."
+            aria-label="Search Python topics" />
         </div>
 
         <div class="pill-group" role="group" aria-label="Filter status">
@@ -151,7 +170,8 @@
     <section id="tab-tasks" class="tab-panel" hidden>
       <form id="personalTaskForm" class="quick-add-card">
         <div class="quick-add-row">
-          <input id="taskTitleInput" class="quick-input" type="text" required maxlength="140" placeholder="Add a personal Python or JARVIS task..." aria-label="Task title" />
+          <input id="taskTitleInput" class="quick-input" type="text" required maxlength="140"
+            placeholder="Add a personal Python or JARVIS task..." aria-label="Task title" />
           <select id="taskPriorityInput" class="compact-select" aria-label="Task priority">
             <option value="High">High</option>
             <option value="Medium" selected>Medium</option>
@@ -166,13 +186,18 @@
           </select>
           <button class="btn btn--primary" type="submit">Add</button>
         </div>
-        <input id="taskNotesInput" class="quick-notes-input" type="text" maxlength="300" placeholder="Optional note..." aria-label="Task notes" />
+        <input id="taskNotesInput" class="quick-notes-input" type="text" maxlength="300" placeholder="Optional note..."
+          aria-label="Task notes" />
       </form>
 
       <div class="filter-bar">
         <div class="search-input-wrap">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="taskSearchInput" type="search" placeholder="Search personal tasks..." aria-label="Search personal tasks" />
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input id="taskSearchInput" type="search" placeholder="Search personal tasks..."
+            aria-label="Search personal tasks" />
         </div>
         <div class="pill-group" role="group" aria-label="Filter personal tasks by status">
           <button class="pill active" data-task-status="all" type="button">All</button>
@@ -239,7 +264,8 @@
 
           <form id="plannerForm" class="planner-add-row">
             <input id="plannerTimeInput" class="compact-select" type="time" value="19:00" aria-label="Block time" />
-            <input id="plannerTextInput" class="quick-input" type="text" required maxlength="120" placeholder="Add study block..." aria-label="Study block description" />
+            <input id="plannerTextInput" class="quick-input" type="text" required maxlength="120"
+              placeholder="Add study block..." aria-label="Study block description" />
             <select id="plannerDurationInput" class="compact-select" aria-label="Duration">
               <option value="25">25m</option>
               <option value="45" selected>45m</option>
@@ -284,7 +310,8 @@
         </div>
         <label class="field-label">
           <span>Personal Notes</span>
-          <textarea id="noteModalTextarea" rows="5" placeholder="Write key takeaways, code snippets, or JARVIS notes..."></textarea>
+          <textarea id="noteModalTextarea" rows="5"
+            placeholder="Write key takeaways, code snippets, or JARVIS notes..."></textarea>
         </label>
         <div class="modal-footer">
           <button class="btn btn--ghost" data-close-modal="noteModal" type="button">Cancel</button>
@@ -295,7 +322,8 @@
   </div>
 
   <!-- MODAL: Edit Personal Task -->
-  <div id="editTaskModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="editTaskModalTitle">
+  <div id="editTaskModal" class="modal-backdrop" hidden role="dialog" aria-modal="true"
+    aria-labelledby="editTaskModalTitle">
     <div class="modal-card">
       <div class="modal-header">
         <div>
@@ -345,7 +373,8 @@
   </div>
 
   <!-- MODAL: Confirm Reset -->
-  <div id="confirmResetModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+  <div id="confirmResetModal" class="modal-backdrop" hidden role="dialog" aria-modal="true"
+    aria-labelledby="resetModalTitle">
     <div class="modal-card modal-card--sm">
       <div class="modal-header">
         <div>
@@ -356,7 +385,8 @@
       </div>
       <div class="modal-body">
         <p class="modal-hint">
-          This clears all completed topics, personal tasks, notes, study streak, timer logs, and planner entries from localStorage.
+          This clears all completed topics, personal tasks, notes, study streak, timer logs, and planner entries from
+          localStorage.
         </p>
         <div class="modal-footer">
           <button class="btn btn--ghost" data-close-modal="confirmResetModal" type="button">Cancel</button>
@@ -374,4 +404,5 @@
   <script src="js/timer.js"></script>
   <script src="js/app.js"></script>
 </body>
+
 </html>

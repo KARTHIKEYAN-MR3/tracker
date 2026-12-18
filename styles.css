@@ -158,6 +158,34 @@ textarea {
   flex-wrap: wrap;
 }
 
+.db-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.db-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.db-pill.sqlite .db-pill__dot {
+  background: var(--emerald);
+}
+
+.db-pill.sqlite {
+  border-color: rgba(52, 211, 153, 0.3);
+  color: var(--emerald);
+}
+
 .timer-pill {
   display: inline-flex;
   align-items: center;
